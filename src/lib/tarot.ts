@@ -47,3 +47,18 @@ export function draw(n: number): { card: Card; reversed: boolean }[] {
   for (let i = deck.length - 1; i > 0; i--) { const j = rnd(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]] }
   return deck.slice(0, n).map(card => ({ card, reversed: rnd(2) === 1 }))
 }
+
+export const SYMBOLS = ['A cliff edge, a small bag and a white dog: openness before the journey.', 'Tools of all four suits on a table: resources ready to be used.', 'Two pillars and a veil: what is known and what is hidden.', 'Fields of grain and a crown of stars: growth that is tended.', 'A stone throne: order and protection.', 'A teacher between two students: inherited knowledge.', 'Two figures under an angel: choosing with the whole self.', 'A chariot drawn by two opposed creatures: steering opposites.', 'A figure gently closing a lion\'s jaws: force met with patience.', 'A lantern on a mountain: light found alone.', 'A turning wheel: cycles beyond control.', 'Scales and a sword: weighing and deciding.', 'A figure hanging by one foot, calm: a reversed point of view.', 'A rider and a rising sun: endings before renewal.', 'Water poured between two cups: blending.', 'Loose chains: attachments that can be removed.', 'A tower struck by lightning: false structures falling.', 'A figure pouring water under a large star: replenishment.', 'A path between two towers under the moon: uncertainty.', 'A child and sunflowers: plain joy.', 'A trumpet calling figures to rise: answering a call.', 'A dancer inside a wreath: completion.']
+export const SUIT_SYMBOL: Record<string, string> = { Wands: 'Budding staffs: fire, spark and action.', Cups: 'Vessels: water, feeling and relationship.', Swords: 'Blades: air, thought and truth.', Pentacles: 'Coins: earth, work and the body.' }
+export const cardByName = (name: string) => DECK.find(c => c.name === name)!
+export const symbolism = (c: Card) => (c.suit === 'Major' ? SYMBOLS[c.num] : SUIT_SYMBOL[c.suit])
+/** Frames a card for the position it was drawn in. */
+export function positionText(position: string, c: Card, reversed: boolean): string {
+  const meaning = (reversed ? c.reversed : c.upright).replace(/\.$/, '')
+  const p = position.toLowerCase()
+  if (p === 'past') return `Looking back: ${meaning}. Consider how this shaped where you are now.`
+  if (p === 'present' || p === 'where i am' || p === 'focus') return `Right now: ${meaning}. Notice where this is already visible.`
+  if (p === 'future' || p.includes('direction') || p.includes('outcome')) return `A possible direction, not a fixed one: ${meaning}. Your choices shape it.`
+  if (p.includes('block') || p.includes('challenge') || p.includes('shadow')) return `What may be in the way: ${meaning}. Ask what would loosen it.`
+  return `As "${position}": ${meaning}.`
+}

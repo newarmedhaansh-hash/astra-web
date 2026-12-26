@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { searchPlaces, Place } from '../lib/geo'
 import { update, uid, useStore, SavedProfile } from '../lib/store'
 
 export default function Onboarding() {
   const nav = useNavigate(); const st = useStore()
-  const [name, setName] = useState(''); const [date, setDate] = useState(''); const [time, setTime] = useState(''); const [noTime, setNoTime] = useState(false)
+  const [params] = useSearchParams(); const edit = st.profiles.find(p => p.id === params.get('edit'))
+  const two = (n: number) => String(n).padStart(2, '0')
+  const [name, setName] = useState(edit?.name || edit?.label || ''); const [date, setDate] = useState(edit ? `${edit.year}-${two(edit.month)}-${two(edit.day)}` : ''); const [time, setTime] = useState(edit?.hour !== undefined ? `${two(edit.hour)}:${two(edit.minute!)}` : ''); const [noTime, setNoTime] = useState(!!edit && edit.hour === undefined)
   const [q, setQ] = useState(''); const [places, setPlaces] = useState<Place[]>([]); const [place, setPlace] = useState<Place | null>(null)
   const [searching, setSearching] = useState(false); const [err, setErr] = useState('')
-  const [manual, setManual] = useState(false); const [lat, setLat] = useState(''); const [lon, setLon] = useState(''); const [zone, setZone] = useState('')
-  const [consent, setConsent] = useState(false); const own = st.profiles.length === 0
+  const [manual, setManual] = useState(!!edit); const [lat, setLat] = useState(edit ? String(edit.lat) : ''); const [lon, setLon] = useState(edit ? String(edit.lon) : ''); const [zone, setZone] = useState(edit?.zone ?? '')
+  const [consent, setConsent] = useState(!!edit); const own = edit ? edit.own : st.profiles.length === 0
   const [prefs, setPrefs] = useState(st.prefs)
-  const zones: string[] = (Intl as any).supportedValuesOf?.('timeZone') ?? []
+  // Browsers list some zones under older names (e.g. Asia/Calcutta), so keep the saved one selectable.
+  const zones: string[] = Array.from(new Set([...(edit ? [edit.zone] : []), ...((Intl as any).supportedValuesOf?.('timeZone') ?? [])]))
 
   useEffect(() => {
     if (q.trim().length < 2 || place) { setPlaces([]); return }
@@ -25,18 +28,18 @@ export default function Onboarding() {
     const m = date.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return setErr('Enter a valid date of birth.')
     const y = +m[1]; if (y < 1800 || y > 2100) return setErr('Year must be between 1800 and 2100.')
     let la: number, lo: number, tz: string, label: string
-    if (manual) { la = +lat; lo = +lon; tz = zone; label = `${lat}, ${lon}`; if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 || !tz) return setErr('Enter valid latitude, longitude (east positive) and time zone.') }
+    if (manual) { la = +lat; lo = +lon; tz = zone; label = edit && la === edit.lat && lo === edit.lon && edit.place ? edit.place : `${lat}, ${lon}`; if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 || !tz) return setErr('Enter valid latitude, longitude (east positive) and time zone.') }
     else { if (!place) return setErr('Choose a birth place from the search results.'); la = place.lat; lo = place.lon; tz = place.zone; label = `${place.name}, ${place.country}` }
     if (!consent) return setErr('Please confirm consent to store this birth data on this device.')
     let hour: number | undefined, minute: number | undefined
     if (!noTime) { const t = time.match(/^(\d{2}):(\d{2})/); if (!t) return setErr('Enter the birth time, or tick "I don\'t know my birth time".'); hour = +t[1]; minute = +t[2] }
-    const p: SavedProfile = { id: uid(), label: name.trim() || 'Me', name: name.trim(), year: y, month: +m[2], day: +m[3], hour, minute, zone: tz, lat: la, lon: lo, place: label, own, consent }
-    update(s => ({ ...s, profiles: [...s.profiles, p], activeId: p.id, prefs }))
-    nav('/')
+    const p: SavedProfile = { id: edit?.id ?? uid(), label: name.trim() || 'Me', name: name.trim(), year: y, month: +m[2], day: +m[3], hour, minute, zone: tz, lat: la, lon: lo, place: label, own, consent }
+    update(s => ({ ...s, profiles: edit ? s.profiles.map(x => x.id === p.id ? p : x) : [...s.profiles, p], activeId: p.id, prefs }))
+    nav(edit ? '/settings' : '/')
   }
   return (
     <div className="page" style={{ maxWidth: 720 }}>
-      <h1>{own ? 'Welcome to ASTRA' : 'Add a birth profile'}</h1>
+      <h1>{edit ? 'Edit birth profile' : own ? 'Welcome to ASTRA' : 'Add a birth profile'}</h1>
       <p className="muted">Your birth details power every calculation. They are stored only in this browser.</p>
       <div className="panel">
         <label>Display name</label><input value={name} onChange={e => setName(e.target.value)} placeholder="Preferred name" />

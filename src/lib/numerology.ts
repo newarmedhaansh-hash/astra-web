@@ -47,3 +47,24 @@ export const NUMBER_MEANINGS: Record<number, { title: string; theme: string; str
   22: { title: 'Master 22 — The Master Builder', theme: 'Turning large visions into concrete results.', strengths: 'Practical idealism.', challenges: 'Pressure of high expectations; reduces to 4.' },
   33: { title: 'Master 33 — The Master Teacher', theme: 'Compassionate service and teaching.', strengths: 'Deep care for others.', challenges: 'Risk of self-sacrifice; reduces to 6.' },
 }
+
+// Chaldean name numbers use a different letter table (no letter equals 9) and are kept separate from Pythagorean.
+const CHALDEAN = [1, 2, 3, 4, 5, 8, 3, 5, 1, 1, 2, 3, 4, 5, 7, 8, 1, 2, 3, 4, 6, 6, 6, 5, 1, 7] // A–Z
+export function chaldean(name: string): { compound: number; reduced: Reduction } {
+  const compound = clean(name).replace(/ /g, '').split('').reduce((t, ch) => t + CHALDEAN[ch.charCodeAt(0) - 65], 0)
+  return { compound, reduced: reduce(compound) }
+}
+export const NUMBER_THEMES: Record<number, { relationships: string; career: string; growth: string }> = {
+  1: { relationships: 'Values independence within partnership.', career: 'Initiating, leading, entrepreneurship.', growth: 'Practise asking for help.' },
+  2: { relationships: 'Seeks closeness and mutual care.', career: 'Mediation, support roles, partnerships.', growth: 'Practise stating your own preference.' },
+  3: { relationships: 'Needs playfulness and conversation.', career: 'Writing, performance, design, teaching.', growth: 'Practise finishing one thing.' },
+  4: { relationships: 'Shows love through reliability.', career: 'Planning, engineering, operations.', growth: 'Practise flexibility.' },
+  5: { relationships: 'Needs freedom and novelty.', career: 'Travel, sales, media, variety.', growth: 'Practise steady commitments.' },
+  6: { relationships: 'Devoted and protective.', career: 'Care, education, hospitality.', growth: 'Practise receiving care.' },
+  7: { relationships: 'Needs depth and quiet space.', career: 'Research, analysis, specialist work.', growth: 'Practise sharing before you are certain.' },
+  8: { relationships: 'Loyal; may need to make time.', career: 'Management, finance, organisation-building.', growth: 'Practise rest without guilt.' },
+  9: { relationships: 'Generous and idealistic.', career: 'Service, arts, social causes.', growth: 'Practise letting go.' },
+  11: { relationships: 'Sensitive to subtle signals.', career: 'Inspiring, counselling, creative insight.', growth: 'Practise grounding routines.' },
+  22: { relationships: 'Wants to build something together.', career: 'Large projects and institutions.', growth: 'Practise small steps.' },
+  33: { relationships: 'Nurtures widely.', career: 'Teaching and compassionate service.', growth: 'Practise healthy boundaries.' },
+}

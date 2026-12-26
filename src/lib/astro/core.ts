@@ -1,14 +1,15 @@
 // Deterministic astronomical core. All positions come from astronomy-engine
 // (a pure-TypeScript VSOP87/ELP-based ephemeris, MIT licensed). No LLM is involved.
 import * as A from 'astronomy-engine'
+import { chironLongitude } from './chiron'
 
 export const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'] as const
 export const SIGN_GLYPH = ['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓']
 export const VEDIC_SIGNS = ['Mesha','Vrishabha','Mithuna','Karka','Simha','Kanya','Tula','Vrishchika','Dhanu','Makara','Kumbha','Meena']
 
-export type BodyId = 'Sun'|'Moon'|'Mercury'|'Venus'|'Mars'|'Jupiter'|'Saturn'|'Uranus'|'Neptune'|'Pluto'|'Rahu'|'Ketu'
+export type BodyId = 'Sun'|'Moon'|'Mercury'|'Venus'|'Mars'|'Jupiter'|'Saturn'|'Uranus'|'Neptune'|'Pluto'|'Rahu'|'Ketu'|'Chiron'|'SouthNode'
 export const WESTERN_BODIES: BodyId[] = ['Sun','Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Pluto']
-export const GLYPH: Record<BodyId | 'Asc', string> = { Sun:'☉', Moon:'☽', Mercury:'☿', Venus:'♀', Mars:'♂', Jupiter:'♃', Saturn:'♄', Uranus:'♅', Neptune:'♆', Pluto:'♇', Rahu:'☊', Ketu:'☋', Asc:'Asc' }
+export const GLYPH: Record<BodyId | 'Asc', string> = { Sun:'☉', Moon:'☽', Mercury:'☿', Venus:'♀', Mars:'♂', Jupiter:'♃', Saturn:'♄', Uranus:'♅', Neptune:'♆', Pluto:'♇', Rahu:'☊', Ketu:'☋', Chiron:'⚷', SouthNode:'☋', Asc:'Asc' }
 
 export const norm = (d: number) => ((d % 360) + 360) % 360
 export const rad = (d: number) => (d * Math.PI) / 180
@@ -37,7 +38,8 @@ export function meanNode(date: Date): number {
 /** Geocentric apparent tropical ecliptic longitude of date, in degrees. */
 export function tropicalLongitude(id: BodyId, date: Date): number {
   if (id === 'Rahu') return meanNode(date)
-  if (id === 'Ketu') return norm(meanNode(date) + 180)
+  if (id === 'Ketu' || id === 'SouthNode') return norm(meanNode(date) + 180)
+  if (id === 'Chiron') return chironLongitude(date)
   const v = A.GeoVector(BODY_MAP[id], date, true)
   return norm(A.Ecliptic(v).elon)
 }
@@ -45,7 +47,7 @@ export function tropicalLongitude(id: BodyId, date: Date): number {
 /** Retrograde if apparent longitude decreases over +/- 12h. Nodes are always retrograde (mean). */
 export function isRetrograde(id: BodyId, date: Date): boolean {
   if (id === 'Sun' || id === 'Moon') return false
-  if (id === 'Rahu' || id === 'Ketu') return true
+  if (id === 'Rahu' || id === 'Ketu' || id === 'SouthNode') return true
   const h = 12 * 3600 * 1000
   return angDiff(tropicalLongitude(id, new Date(date.getTime() + h)), tropicalLongitude(id, new Date(date.getTime() - h))) < 0
 }
@@ -119,12 +121,14 @@ export function houseOf(lon: number, cusps: number[]): number {
 }
 
 // ---- Ayanamsa -------------------------------------------------------------
-export type Ayanamsa = 'lahiri'
-export const AYANAMSA_LABEL: Record<Ayanamsa, string> = { lahiri: 'Lahiri (Chitrapaksha)' }
-/** Lahiri ayanamsa: 23°51′11″ at J2000 + IAU general precession in longitude. Accurate to a few arcseconds for modern dates. */
-export function ayanamsaValue(date: Date, _kind: Ayanamsa = 'lahiri'): number {
+export type Ayanamsa = 'lahiri' | 'raman' | 'kp' | 'fagan'
+export const AYANAMSA_LABEL: Record<Ayanamsa, string> = { lahiri: 'Lahiri (Chitrapaksha)', raman: 'B. V. Raman', kp: 'Krishnamurti (KP)', fagan: 'Fagan–Bradley' }
+/** Value at J2000 in degrees. Lahiri is the standard value; the others follow the published Swiss Ephemeris epoch values. */
+const AYANAMSA_J2000: Record<Ayanamsa, number> = { lahiri: 23 + 51 / 60 + 11 / 3600, raman: 22.410791, kp: 23.76024, fagan: 24.7403 }
+/** Epoch value + IAU general precession in longitude. */
+export function ayanamsaValue(date: Date, kind: Ayanamsa = 'lahiri'): number {
   const T = (A.MakeTime(date).tt) / 36525
-  return 23 + 51 / 60 + 11 / 3600 + (5028.796195 * T + 1.1054348 * T * T) / 3600
+  return AYANAMSA_J2000[kind] + (5028.796195 * T + 1.1054348 * T * T) / 3600
 }
 export const toSidereal = (trop: number, date: Date, kind: Ayanamsa = 'lahiri') => norm(trop - ayanamsaValue(date, kind))
 

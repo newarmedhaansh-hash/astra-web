@@ -8,7 +8,7 @@ export const PLANET_THEME: Record<string, string> = {
   Saturn: 'discipline, responsibility and long-term structure', Uranus: 'independence, change and originality',
   Neptune: 'imagination, ideals and sensitivity', Pluto: 'depth, transformation and intensity',
   Rahu: 'ambition and unfamiliar territory the chart pushes toward (north node / Rahu)', Ketu: 'detachment and areas of innate familiarity (south node / Ketu)',
-  Asc: 'outward manner and first impressions', MC: 'public role and vocation',
+  Chiron: 'sensitivity, healing and hard-won wisdom', SouthNode: 'habits and familiar ground (South Node)', 'North Node': 'direction of growth', Asc: 'outward manner and first impressions', MC: 'public role and vocation',
 }
 export const SIGN_STYLE = ['direct, energetic and initiating','steady, sensual and persistent','curious, versatile and communicative','protective, feeling and receptive','expressive, warm and proud','analytical, careful and service-oriented','balanced, relational and aesthetic','intense, private and determined','adventurous, candid and philosophical','ambitious, disciplined and practical','independent, inventive and detached','compassionate, imaginative and porous']
 export const HOUSE_THEME = ['self and appearance','money and possessions','communication and siblings','home and roots','creativity and romance','work routines and health habits','partnerships','shared resources and transformation','travel, study and beliefs','career and reputation','friends and aspirations','solitude, rest and the unconscious']
@@ -23,3 +23,11 @@ export const ASPECT_FEEL: Record<string, string> = {
 export function aspectText(a: string, b: string, name: string) { return `${a} (${PLANET_THEME[a] ?? a}) ${ASPECT_FEEL[name]} with ${b} (${PLANET_THEME[b] ?? b}).` }
 export const DISCLAIMER = 'Astrology is a symbolic tradition, not a scientific method. Readings are interpretations for reflection, not predictions or advice.'
 export type { BodyId }
+
+export const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0])
+export const PLANET_ACTION: Record<string, string> = {
+  Sun: 'puts a spotlight here', Moon: 'colours the mood here', Mercury: 'brings conversations, planning and decisions', Venus: 'favours harmony, pleasure and connection',
+  Mars: 'adds energy and possibly friction', Jupiter: 'traditionally widens opportunity and learning', Saturn: 'asks for patience, structure and follow-through',
+  Uranus: 'can shake up routines and invite experiment', Neptune: 'softens edges; dream, but check the details', Pluto: 'points to slow, deep change',
+  Rahu: 'amplifies appetite and unfamiliar territory', Ketu: 'encourages stepping back and simplifying',
+}

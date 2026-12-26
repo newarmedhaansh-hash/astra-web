@@ -1,6 +1,6 @@
 import {
   BodyId, WESTERN_BODIES, tropicalLongitude, isRetrograde, dailySpeed, computeHouses, houseOf,
-  signIndex, degInSign, norm, angDiff, toSidereal, ayanamsaValue, HouseSystem, localToUtc, ascendant, midheaven,
+  signIndex, degInSign, norm, angDiff, toSidereal, ayanamsaValue, HouseSystem, localToUtc, ascendant, midheaven, Ayanamsa,
 } from './core'
 
 export interface BirthInput {
@@ -53,7 +53,7 @@ export interface WesternChart {
 }
 export function westernChart(b: BirthInput, system: HouseSystem = 'placidus'): WesternChart {
   const r = resolveBirth(b)
-  const ids: BodyId[] = [...WESTERN_BODIES, 'Rahu']
+  const ids: BodyId[] = [...WESTERN_BODIES, 'Chiron', 'Rahu', 'SouthNode']
   const houses = r.timeKnown ? computeHouses(r.utc, b.lat, b.lon, system) : undefined
   const planets: WPlanet[] = ids.map(id => {
     const lon = tropicalLongitude(id, r.utc)
@@ -61,7 +61,7 @@ export function westernChart(b: BirthInput, system: HouseSystem = 'placidus'): W
   })
   const asc = r.timeKnown ? ascendant(r.utc, b.lat, b.lon) : undefined
   const mc = r.timeKnown ? midheaven(r.utc, b.lon) : undefined
-  const pts: { id: string; lon: number }[] = planets.map(p => ({ id: p.id as string, lon: p.lon }))
+  const pts: { id: string; lon: number }[] = planets.filter(p => p.id !== 'SouthNode').map(p => ({ id: p.id as string, lon: p.lon }))
   if (asc !== undefined) pts.push({ id: 'Asc', lon: asc }, { id: 'MC', lon: mc! })
   return { kind: 'western', zodiac: 'tropical', utc: r.utc, timeKnown: r.timeKnown, planets, asc, mc, houses, aspects: findAspects(pts), warnings: [...r.warnings, ...(houses?.note ? [houses.note] : [])] }
 }
@@ -102,28 +102,28 @@ export function dashamsaSign(lon: number): number {
 export interface VPlanet { id: BodyId; lon: number; sign: number; degree: number; house?: number; nakshatra: ReturnType<typeof nakshatraOf>; retrograde: boolean; dignity: Dignity; d9: number; d10: number }
 export interface DashaPeriod { lord: BodyId; start: Date; end: Date }
 export interface VedicChart {
-  kind: 'vedic'; zodiac: 'sidereal'; ayanamsa: number; utc: Date; timeKnown: boolean
+  kind: 'vedic'; zodiac: 'sidereal'; ayanamsa: number; ayanamsaKind: Ayanamsa; utc: Date; timeKnown: boolean
   planets: VPlanet[]; lagna?: number; lagnaSign?: number; lagnaNakshatra?: ReturnType<typeof nakshatraOf>
   moonSign: number; dasha: DashaPeriod[]; warnings: string[]
 }
 const YEAR_MS = 365.25 * 86400000
 
-export function vedicChart(b: BirthInput): VedicChart {
+export function vedicChart(b: BirthInput, kind: Ayanamsa = 'lahiri'): VedicChart {
   const r = resolveBirth(b)
-  const ay = ayanamsaValue(r.utc)
+  const ay = ayanamsaValue(r.utc, kind)
   const planets: VPlanet[] = GRAHAS.map(id => {
-    const lon = toSidereal(tropicalLongitude(id, r.utc), r.utc)
+    const lon = toSidereal(tropicalLongitude(id, r.utc), r.utc, kind)
     const sign = signIndex(lon)
     return { id, lon, sign, degree: degInSign(lon), nakshatra: nakshatraOf(lon), retrograde: isRetrograde(id, r.utc), dignity: dignity(id, sign), d9: navamsaSign(lon), d10: dashamsaSign(lon) }
   })
   let lagna: number | undefined
   if (r.timeKnown) {
-    lagna = toSidereal(ascendant(r.utc, b.lat, b.lon), r.utc)
+    lagna = toSidereal(ascendant(r.utc, b.lat, b.lon), r.utc, kind)
     for (const p of planets) p.house = ((p.sign - signIndex(lagna) + 12) % 12) + 1 // Whole Sign
   }
   const moon = planets.find(p => p.id === 'Moon')!
   return {
-    kind: 'vedic', zodiac: 'sidereal', ayanamsa: ay, utc: r.utc, timeKnown: r.timeKnown, planets,
+    kind: 'vedic', zodiac: 'sidereal', ayanamsa: ay, ayanamsaKind: kind, utc: r.utc, timeKnown: r.timeKnown, planets,
     lagna, lagnaSign: lagna !== undefined ? signIndex(lagna) : undefined, lagnaNakshatra: lagna !== undefined ? nakshatraOf(lagna) : undefined,
     moonSign: moon.sign, dasha: vimshottari(moon.lon, r.utc),
     warnings: [...r.warnings, ...(r.timeKnown ? [] : ['Lagna, houses, divisional charts and yogas that depend on them need a birth time. Dasha timing depends on the Moon and may be inaccurate.'])],
@@ -211,15 +211,15 @@ export function vedicYogas(c: VedicChart): Finding[] {
 const VEDIC_NAME = (s: number) => ['Mesha','Vrishabha','Mithuna','Karka','Simha','Kanya','Tula','Vrishchika','Dhanu','Makara','Kumbha','Meena'][s]
 
 /** Saturn's sidereal position relative to the natal Moon sign (Sade Sati = Saturn in 12th, 1st, or 2nd from Moon). */
-export function sadeSati(natalMoonSign: number, at: Date) {
-  const sat = signIndex(toSidereal(tropicalLongitude('Saturn', at), at))
+export function sadeSati(natalMoonSign: number, at: Date, kind: Ayanamsa = 'lahiri') {
+  const sat = signIndex(toSidereal(tropicalLongitude('Saturn', at), at, kind))
   const rel = ((sat - natalMoonSign + 12) % 12)
   const phase = rel === 11 ? 'First phase (Saturn in the 12th from natal Moon)' : rel === 0 ? 'Second phase (Saturn over natal Moon)' : rel === 1 ? 'Third phase (Saturn in the 2nd from natal Moon)' : null
   return { active: phase !== null, phase, saturnSign: sat }
 }
-export function gochar(natalMoonSign: number, at: Date) {
+export function gochar(natalMoonSign: number, at: Date, kind: Ayanamsa = 'lahiri') {
   return GRAHAS.map(id => {
-    const lon = toSidereal(tropicalLongitude(id, at), at)
+    const lon = toSidereal(tropicalLongitude(id, at), at, kind)
     return { id, lon, sign: signIndex(lon), houseFromMoon: ((signIndex(lon) - natalMoonSign + 12) % 12) + 1, retrograde: isRetrograde(id, at) }
   })
 }

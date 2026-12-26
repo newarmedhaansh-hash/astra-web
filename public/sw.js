@@ -1,5 +1,5 @@
 // Network first, cached copy when offline. Same-origin files only; the AI model has its own cache.
-const C = 'astra-v1'
+const C = 'astra-v2'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', e => {

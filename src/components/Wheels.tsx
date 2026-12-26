@@ -10,7 +10,7 @@ export function Wheel({ chart }: { chart: WesternChart }) {
   const asc = chart.asc ?? 0
   const pt = (lon: number, r: number) => { const a = ((180 + (lon - asc)) * Math.PI) / 180; return [c + r * Math.cos(a), c - r * Math.sin(a)] as const }
   // spread glyphs that sit too close
-  const sorted = [...chart.planets].filter(p => p.id !== 'Rahu').sort((a, b) => a.lon - b.lon)
+  const sorted = [...chart.planets].filter(p => p.id !== 'Rahu' && p.id !== 'SouthNode').sort((a, b) => a.lon - b.lon)
   const placed: { id: BodyId; lon: number; shown: number }[] = []
   for (const p of sorted) { let s = p.lon; const prev = placed[placed.length - 1]; if (prev && norm(s - prev.shown) < 7) s = prev.shown + 7; placed.push({ id: p.id, lon: p.lon, shown: s }) }
   const pos = (id: string) => { const p = chart.planets.find(x => x.id === id); return id === 'Asc' ? chart.asc : id === 'MC' ? chart.mc : p?.lon }

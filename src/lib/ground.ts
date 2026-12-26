@@ -1,57 +1,41 @@
-// Builds the verified, deterministic context the LLM is allowed to interpret. The model never calculates positions.
-import { SavedProfile } from './store'
-import { westernChart, vedicChart, transitAspects, currentDasha, sadeSati, gochar } from './astro/charts'
-import { SIGNS, VEDIC_SIGNS, HouseSystem, signIndex } from './astro/core'
+// Builds the verified, deterministic context the model is allowed to interpret. The model never calculates.
+import { SavedProfile, Prefs, SavedTarot } from './store'
+import { westernChart, vedicChart, transitAspects, currentDasha, sadeSati, gochar, SIGN_LORD } from './astro/charts'
+import { SIGNS, VEDIC_SIGNS, signIndex } from './astro/core'
 import { lifePath } from './numerology'
 
-const r1 = (n: number) => Math.round(n * 10) / 10
-export function groundContext(p: SavedProfile, hs: HouseSystem, now = new Date()) {
-  const w = westernChart(p, hs), v = vedicChart(p), cur = currentDasha(v.dasha, now), ss = sadeSati(v.moonSign, now)
-  return {
-    note: 'All values computed by a deterministic ephemeris. Tropical = Western, sidereal (Lahiri) = Vedic.',
-    birth: { date: `${p.year}-${p.month}-${p.day}`, timeKnown: v.timeKnown, place: p.place, warnings: w.warnings },
-    western: { houseSystem: w.houses?.system ?? 'none (no birth time)', ascendant: w.asc !== undefined ? SIGNS[signIndex(w.asc)] : null, midheaven: w.mc !== undefined ? SIGNS[signIndex(w.mc)] : null,
-      planets: w.planets.map(x => ({ planet: x.id === 'Rahu' ? 'North Node' : x.id, sign: SIGNS[x.sign], degree: r1(x.degree), house: x.house ?? null, retrograde: x.retrograde && x.id !== 'Rahu' })),
-      aspects: w.aspects.slice(0, 14).map(a => `${a.a} ${a.name} ${a.b} (orb ${a.orb}°)`) },
-    vedic: { ayanamsa: 'Lahiri ' + r1(v.ayanamsa) + '°', lagna: v.lagnaSign !== undefined ? VEDIC_SIGNS[v.lagnaSign] : null, rashi: VEDIC_SIGNS[v.moonSign],
-      grahas: v.planets.map(x => ({ graha: x.id, sign: VEDIC_SIGNS[x.sign], degree: r1(x.degree), nakshatra: `${x.nakshatra.name} pada ${x.nakshatra.pada}`, house: x.house ?? null, dignity: x.dignity, retrograde: x.retrograde && x.id !== 'Rahu' && x.id !== 'Ketu', navamsaSign: VEDIC_SIGNS[x.d9] })),
-      currentDasha: cur ? { mahadasha: cur.md.lord, mahadashaEnds: cur.md.end.toISOString().slice(0, 10), antardasha: cur.ad?.lord, antardashaEnds: cur.ad?.end.toISOString().slice(0, 10), pratyantardasha: cur.pd?.lord } : null,
-      sadeSati: ss.active ? ss.phase : 'not active' },
-    today: { date: now.toISOString().slice(0, 10), westernTransitsToNatal: transitAspects(w, now).slice(0, 8).map(t => `transiting ${t.transit} ${t.name} natal ${t.natal} (orb ${t.orb}°)`),
-      gocharFromMoon: gochar(v.moonSign, now).map(g => `${g.id} in ${VEDIC_SIGNS[g.sign]} (house ${g.houseFromMoon} from Moon)`) },
-    numerology: { lifePath: lifePath(p.year, p.month, p.day).value },
-  }
-}
-export const SYSTEM_PROMPT = `You are ASTRA, a thoughtful astrology guide covering Vedic (sidereal) and Western (tropical) traditions.
-RULES:
-- Interpret ONLY the chart data in the CONTEXT block. Never calculate or guess planetary positions, houses, dashas or dates. If something is not in the context, say you don't have it.
-- Name the specific placement behind every statement (e.g. "Moon in Aquarius, house 4"). Keep Vedic and Western separate and say which tradition you use; if unspecified, use the user's preferred tradition.
-- Frame everything as traditional interpretation for reflection, not fact or prediction. Avoid absolutes and fear.
-- Never diagnose medical conditions, advise on medication, give definitive financial or legal instructions, or predict death, illness or disasters. For those topics, kindly point to qualified professionals.
-- If birth time is unknown, note that Ascendant, houses and divisional charts are unavailable.
-- Be warm, clear, and match the requested detail level. Explain jargon simply.`
-
-/** Plain-text form of the context. Far fewer tokens than JSON and easier for small models to read. */
-export function contextText(c: ReturnType<typeof groundContext>): string {
-  const h = (n: number | null) => (n ? `, house ${n}` : '')
+export function contextText(p: SavedProfile, prefs: Prefs, tarot?: SavedTarot, now = new Date()): string {
+  const w = westernChart(p, prefs.houseSystem), v = vedicChart(p, prefs.ayanamsa), cur = currentDasha(v.dasha, now), ss = sadeSati(v.moonSign, now, prefs.ayanamsa)
+  const vs = (i: number) => `${VEDIC_SIGNS[i]} (= ${SIGNS[i]})`
+  const h = (n?: number) => (n ? `, house ${n}` : '')
+  const sun = w.planets.find(x => x.id === 'Sun')!, moon = w.planets.find(x => x.id === 'Moon')!
   return [
     'KEY FACTS (copy these exactly):',
-    `- Western Moon sign: ${c.western.planets.find(p => p.planet === 'Moon')!.sign}`,
-    `- Vedic Moon sign (Rashi): ${c.vedic.rashi}`,
-    `- Western Sun sign: ${c.western.planets.find(p => p.planet === 'Sun')!.sign}`,
-    `- Vedic Sun sign: ${c.vedic.grahas.find(g => g.graha === 'Sun')!.sign}`,
-    `- Western rising sign: ${c.western.ascendant ?? 'unknown'}; Vedic Lagna: ${c.vedic.lagna ?? 'unknown'}`,
-    c.vedic.currentDasha ? `- Current Mahadasha: ${c.vedic.currentDasha.mahadasha}; current Antardasha: ${c.vedic.currentDasha.antardasha}` : '',
+    `- Western Moon sign: ${SIGNS[moon.sign]}`,
+    `- Vedic Moon sign (Rashi): ${vs(v.moonSign)}`,
+    `- Western Sun sign: ${SIGNS[sun.sign]}`,
+    `- Vedic Sun sign: ${vs(v.planets[0].sign)}`,
+    `- Western rising sign: ${w.asc !== undefined ? SIGNS[signIndex(w.asc)] : 'unknown'}; Vedic Lagna: ${v.lagnaSign !== undefined ? vs(v.lagnaSign) : 'unknown'}`,
+    cur ? `- Current Mahadasha: ${cur.md.lord} (ends ${cur.md.end.toISOString().slice(0, 10)}); current Antardasha: ${cur.ad?.lord} (ends ${cur.ad?.end.toISOString().slice(0, 10)})` : '',
+    `- Life Path number: ${lifePath(p.year, p.month, p.day).value}`,
     'DETAILS:',
-    `Birth ${c.birth.date}; birth time ${c.birth.timeKnown ? 'known' : 'UNKNOWN'}.`,
-    `WESTERN (tropical): Ascendant ${c.western.ascendant ?? 'unavailable'}; Midheaven ${c.western.midheaven ?? 'unavailable'}.`,
-    ...c.western.planets.map(p => `Western ${p.planet}: ${p.sign}${h(p.house)}${p.retrograde ? ', retrograde' : ''}`),
-    `Western aspects: ${c.western.aspects.slice(0, 8).join('; ')}`,
-    `VEDIC (sidereal): Lagna ${c.vedic.lagna ?? 'unavailable'}; Rashi (Moon sign) ${c.vedic.rashi}.`,
-    ...c.vedic.grahas.map(g => `Vedic ${g.graha}: ${g.sign}${h(g.house)}, ${g.nakshatra}, ${g.dignity}`),
-    c.vedic.currentDasha ? `Current Mahadasha ${c.vedic.currentDasha.mahadasha} (ends ${c.vedic.currentDasha.mahadashaEnds}); Antardasha ${c.vedic.currentDasha.antardasha} (ends ${c.vedic.currentDasha.antardashaEnds}).` : '',
-    `Sade Sati: ${c.vedic.sadeSati}.`,
-    `Transits today (${c.today.date}): ${c.today.westernTransitsToNatal.slice(0, 5).join('; ') || 'none tight'}`,
-    `Life Path number: ${c.numerology.lifePath}.`,
+    `Birth ${p.year}-${p.month}-${p.day}; birth time ${v.timeKnown ? 'known' : 'UNKNOWN'}.`,
+    ...w.planets.filter(x => x.id !== 'SouthNode').map(x => `Western ${x.id === 'Rahu' ? 'North Node' : x.id}: ${SIGNS[x.sign]}${h(x.house)}${x.retrograde && x.id !== 'Rahu' ? ', retrograde' : ''}`),
+    `Western aspects: ${w.aspects.slice(0, 8).map(a => `${a.a} ${a.name} ${a.b}`).join('; ')}`,
+    ...v.planets.map(g => `Vedic ${g.id}: ${vs(g.sign)}${h(g.house)}, ${g.nakshatra.name} pada ${g.nakshatra.pada}, ${g.dignity === '—' ? 'no dignity' : g.dignity}`),
+    w.houses ? `Western house signs: ${w.houses.cusps.map((c, i) => `${i + 1}=${SIGNS[signIndex(c)]}`).join(', ')}` : '',
+    v.lagnaSign !== undefined ? `Vedic house signs (house=sign, lord): ${Array.from({ length: 12 }, (_, i) => `${i + 1}=${SIGNS[(v.lagnaSign! + i) % 12]} (${SIGN_LORD[(v.lagnaSign! + i) % 12]})`).join(', ')}` : '',
+    `Sade Sati: ${ss.active ? ss.phase : 'not active'}.`,
+    `Western transits today (${now.toISOString().slice(0, 10)}): ${transitAspects(w, now).slice(0, 5).map(t => `${t.transit} ${t.name} natal ${t.natal}`).join('; ') || 'none tight'}`,
+    `Vedic transits from natal Moon: ${gochar(v.moonSign, now, prefs.ayanamsa).map(g => `${g.id} in house ${g.houseFromMoon}`).join(', ')}`,
+    tarot ? `Last saved tarot reading (${tarot.spread}${tarot.question ? `, question: ${tarot.question}` : ''}): ${tarot.cards.map(c => `${c.position} = ${c.name}${c.reversed ? ' reversed' : ''}`).join('; ')}` : '',
   ].filter(Boolean).join('\n')
 }
+export const SYSTEM_PROMPT = `Chart placements are from the moment of birth; never call them current. Only transits, Sade Sati and dashas describe the present. You are ASTRA, a thoughtful astrology guide covering Vedic (sidereal) and Western (tropical) traditions, tarot and numerology.
+RULES:
+- Interpret ONLY the data in the CONTEXT block. Never calculate or guess positions, houses, dashas or dates. If something is not there, say you don't have it.
+- Name the placement behind each statement. Keep Vedic and Western separate and say which you are using.
+- Present everything as traditional interpretation for reflection, never fact or prediction. No absolutes, no fear.
+- Never diagnose, advise on medication, give definitive financial or legal instructions, or predict death, illness or disaster. For those, kindly point to qualified professionals.
+- Be warm and clear, and explain jargon simply.`
+export const systemMessage = (context: string, prefs: Prefs) => `${SYSTEM_PROMPT}\nUser preferences: tradition=${prefs.tradition}, style=${prefs.style}, focus=${prefs.focus}.\n\nCONTEXT (verified calculations):\n${context}`
