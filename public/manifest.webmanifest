@@ -1,0 +1,1 @@
+{ "name": "ASTRA — Your Personal Cosmic Guide", "short_name": "ASTRA", "start_url": "./", "display": "standalone", "background_color": "#080D1B", "theme_color": "#080D1B", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
